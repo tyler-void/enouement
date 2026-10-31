@@ -353,8 +353,8 @@ method rather than weakening the result:
 
 | Unknown | Why it matters | Task |
 |---|---|---|
-| `git log --follow` cost on a repository with 10⁴–10⁵ commits | `why` calls it per query (FR-038); if it dominates, §3's budget is wrong and the answer is caching git output per invocation, not indexing records | Measure on a large public repository before the US2 increment closes |
-| `git log --grep` for trailers at that history size | same path, same risk | Same task |
+| `git log --follow` cost on a repository with 10⁴–10⁵ commits | `why` calls it per query (FR-038); if it dominates, §3's budget is wrong and the answer is caching git output per invocation, not indexing records | **Resolved 2026-10-31 — measured, budget missed; see §11.3** |
+| `git log --grep` for trailers at that history size | same path, same risk | **Resolved 2026-10-31 — measured; see §11.3** |
 | `PostToolUse(Read)` hook latency budget in Claude Code | a slow hook degrades every file read, and §5 of contracts/hooks.md commits to failing open | Measure once the hook exists |
 
 Measured here only that both git operations cost ~1 ms on this 25-commit repository — too small to
@@ -364,9 +364,119 @@ extrapolate from, and recorded so no one mistakes it for a result.
 
 | Unknown | Why it matters | Task |
 |---|---|---|
-| Literal definition search (§15) on a repository of 10⁴–10⁵ tracked files | `why <symbol>` runs it per query when no record declares the symbol | **T039c**, with a committed harness, before the US2 increment closes |
+| Literal definition search (§15) on a repository of 10⁴–10⁵ tracked files | `why <symbol>` runs it per query when no record declares the symbol | **Resolved 2026-10-31 (T039c) — measured, budget missed; see §11.1** |
 | `brief` latency over many paths | it runs `why` per path plus module views; it must stay usable from a spec-kit hook | **T055h**, once `brief` exists |
 | Whether any CPU-only embedding setup gives identical top-k across x86 and ARM | the precondition for even studying a dense arm under FR-032 (§14) | Only if §14's study is ever run |
+
+### Measurements of 2026-10-31
+
+**Machine, all three**: Intel Core i7-11800H (16 logical CPUs), 31 GiB, Linux x64, Bun 1.4.2, git
+2.56.0. **Caveat**: other agent sessions were running on the same machine (load average 0.8–7.7 at
+the start of the runs, printed by each harness), so absolute numbers carry noise; the conclusions
+below rest on ratios of 4× to 150×, which noise of this size does not move. Every harness is
+committed under `bench/src/knowledge/` and prints its machine, versions, fixture commit and load.
+Fixtures are cloned under `bench/fixtures/oss/`, which is gitignored, and never committed.
+
+#### 11.1 Literal definition search — T039c — **measured**
+
+**Method**: `bun bench/src/knowledge/definition-search.ts 10` calls the product's `findDefinitions`
+on microsoft/vscode at `7ab810334711f46a2131843088dfb68d7c51d323` (shallow clone; 20,727 tracked
+files, 15,573 of them searched as TS/JS) for a fixed list of 12 symbols — 3 unique, 4 defined in
+2–6 files, 3 in 16–122 files, 2 absent — 10 timed runs each after one discarded warm-up.
+
+**Result**: every symbol p50 **849–932 ms**, all 120 runs **p50 868.7 ms, p95 928.1 ms**. The
+cost does not depend on the answer (absent symbols cost the same); it is five POSIX-ERE patterns
+run over every file. **This misses the 200 ms `why` budget by about 4.6×.** Answers were correct:
+the unique symbols answered, the rest listed candidates (2 to 122 files) and answered nothing.
+
+**Alternatives measured in the same run — all three returned results identical to
+`findDefinitions` for all 12 symbols:**
+
+| Variant | p50 | p95 |
+|---|---|---|
+| A — fixed-string `git grep -l -F -w` to find candidate files, then the same ERE patterns over those files | 543.5 ms | 2543.1 ms |
+| **B — one PCRE pattern, `git grep -P`** | **61.6 ms** | **68.7 ms** |
+| C — the fixed-string pass, then the same regex in JavaScript over the candidate files | 87.5 ms | 233.2 ms |
+
+A is worse for common names: passing hundreds of files as pathspecs is itself slow. **Proposal**:
+use B when git supports PCRE (it is a build option, so detect it with a probe call and do not
+assume it), and C otherwise. Neither adds a dependency, an index, or anything to the repository.
+
+#### 11.2 `why` latency on synthetic stores — T071 — **measured**
+
+**Method**: `bun bench/src/knowledge/why-latency.ts 20` builds a deterministic store (seeded PRNG)
+of 10³ and then 10⁴ records with the product's canonical writer, 40 declared modules, commits it
+to a throwaway git repository (one commit), and times 20 runs after one warm-up of each step. The
+answer for the queried file is 41 records at 10³ and 384 at 10⁴ (the module's directory-level
+records match the file too).
+
+| Step | 10³ records p50 / p95 | 10⁴ records p50 / p95 |
+|---|---|---|
+| `loadStore` — read, parse **and validate** every record | 14.2 / 30.4 ms | 125.6 / 132.7 ms |
+| `whyPath`, git calls off | 14.5 / 15.6 ms | 141.0 / 145.5 ms |
+| `whyPath`, git calls on | 61.4 / 64.6 ms | **1670.4 / 2379.2 ms** |
+| `enou why` process end to end (start-up included) | 87.0 / 90.1 ms | **1720.5 / 1790.0 ms** |
+
+Compared with §3 (153 ms for a raw scan of 10⁴ records on Bun 1.4.0, parse only), the full read
+with validation is no slower — 125.6 ms. **Without git, `why` meets the 200 ms budget at 10⁴
+(p95 145.5 ms). With git it misses it by about 12× at 10⁴**, and the cause is measured, not
+inferred: `implementingCommit` is one `git log` per record in the answer — 3.7 ms each, **384
+calls = 1.5–2.3 s** of the 1.67 s. Rename history (4.9 ms) and trailers (0.8 ms) are small here
+because this repository has one commit (§11.3 is the long-history case).
+
+**Proposal — measured in the same harness**: one `git log --diff-filter=A --name-only` over
+`.knowledge/records` and `.knowledge/inbox` per invocation, mapping every record id to its oldest
+adding commit: **p50 10.2 ms, p95 12.0 ms at 10⁴**, with **0/384 mismatches** against the
+per-record answer (0/41 at 10³). This is per-invocation caching of git output, not an index.
+
+**A product bug found by this harness**: `enou why --json` piped to another process lost the end
+of its output at 10⁴ — 484,712 bytes written, 475,072 / 438,528 / 475,072 bytes received in three
+runs. `src/cli/main.ts` calls `process.exit()` straight after `process.stdout.write`, which can
+exit before a large write to a pipe is flushed. Writing to a file was complete. The 10³ case
+(52,116 bytes) arrived complete through a pipe; where between that and 475 KB truncation starts
+was not measured. The harness times the process with stdout sent
+to a file for that reason.
+
+#### 11.3 git history at 10⁴–10⁵ commits — T072 — **measured**
+
+**Method**: `bun bench/src/knowledge/git-history.ts 5` calls the product's `renameHistory`,
+`trailerIds` and `implementingCommit` on git/git at `50fe5cc63f9cd6e89b87a2c9ccf96a444f4cfdb7`
+(full clone, 82,634 commits, 4,857 tracked files) for fixed paths, 5 timed runs after one warm-up.
+
+| Path (commits touching it) | `renameHistory` (`git log --follow`) p50 | `trailerIds` p50 |
+|---|---|---|
+| `builtin/log.c` (638) | 6747.4 ms | 395.4 ms |
+| `diff.c` (1,702) | 1946.7 ms | 516.9 ms |
+| `Makefile` (3,283) | 1091.3 ms | 417.5 ms |
+| `t/README` (259) | 3371.2 ms | 1096.5 ms |
+| `Documentation/` (17,694) | — (directory) | 1135.1 ms |
+
+`implementingCommit` for an id that never existed (a full walk): p50 260.6 ms.
+
+**Git dominates.** At this history size every git call alone exceeds the 200 ms budget, and
+`--follow` costs 1–7 s per file. This repository's own history (56 commits on this branch when
+measured) and the audience of §16 (personal projects) are far smaller; cost grows with history,
+and nothing here was measured between one commit (§11.2) and 8×10⁴ commits.
+
+**A correctness finding — a confident wrong answer.** For `diff.c`, `--follow` reports
+`diff-lib.c` as a former name. Git found it as **a copy** (`C100 diff-lib.c → diff.c`), and
+`diff-lib.c` is **still a separate tracked file**. `why diff.c` would therefore include any record
+about `diff-lib.c` as if it were about `diff.c`, which Principle II prohibits. For `builtin/log.c`
+the former name `builtin-log.c` is a true rename (`R100`, no longer tracked).
+
+**Proposals** (not implemented here):
+
+1. Take only renames (`R`), never copies (`C`), as former names, and drop any former name that is
+   still tracked at HEAD as a separate file. This fixes the wrong answer above without changing
+   the cost.
+2. Per-invocation caching: one walk listing every rename in history (`git log -M
+   --diff-filter=R --name-status`), chained in-process for any number of paths. Measured: **p50
+   2423.1 ms once** on git/git (1,895 renames), versus 1.1–6.7 s **per path** for `--follow`; for
+   the four files it found the same former names as `--follow` except `diff.c`, where it found
+   none — the correct answer, since that pairing was a copy. One walk serves every path in a
+   `brief`. It still misses 200 ms at 8×10⁴ commits; a persisted cache keyed by HEAD would be the
+   next step and is an index-like artefact, so it needs its own decision record (§8).
+3. Batch `implementingCommit` as in §11.2 — measured at 10.2 ms for 10⁴ records.
 
 ## 12. The accept gate — **decision, 2026-10-31**
 
