@@ -4,8 +4,7 @@
 **Generated**: 2026-09-21 · **Amended**: 2026-10-31 (drafts and acceptance, symbols, `brief`,
 one command definition, read-hook fixes, measured recall — spec.md, Session 2026-10-31) ·
 **Implemented** (2026-12-08): every task marked [x]. Closed without being done, by owner decision: the
-blind evaluation (T019a/b/c, T040a/b, T075–T078 — see the decision below). Open: T073 (README on
-`main`, done by the merge). Tasks added by the amendment carry a letter suffix so that no
+blind evaluation (T019a/b/c, T040a/b, T075–T078 — see the decision below). Open: T042's acceptance (the owner's step). Tasks added by the amendment carry a letter suffix so that no
 existing task number changes meaning.
 
 Tests are included because plan.md lists 23 of them as mandatory (14 original + 9 added 2026-10-31), each tied to a failure that is
@@ -281,7 +280,7 @@ may never run: a bar that is not met is a result, recorded as such (Principle V)
 
 - [x] T071 [P] Re-measure `why` latency against the real store and compare with research.md §3's 153 ms at 10k
 - [x] T072 [P] Measure `git log --follow` and `--grep` cost on a repository with 10⁴–10⁵ commits (research.md §11 open risk). If git dominates, cache git output per invocation rather than indexing records
-- [ ] T073 [P] Update `README.md` on `main` once the MVP lands — it currently says nothing is installable
+- [x] T073 [P] Update `README.md` on `main` once the MVP lands — it currently says nothing is installable *(2026-12-08: the README describing the merged state goes to `main` with spec 001's pull request.)*
 - [x] T074 Report all success criteria with denominators, populations separated, `N=0` as "no data"
 
 ---
