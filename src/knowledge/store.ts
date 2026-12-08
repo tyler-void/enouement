@@ -13,7 +13,8 @@ import { isUlid } from "./id";
 import { parseRecordText, prepareRecord, validateRecord, type Issue, type ValidateOptions } from "./record";
 import { buildTrust } from "./trust";
 
-export const STORE_DIR = ".knowledge";
+import { STORE_DIR } from "./paths";
+export { STORE_DIR };
 export const AREAS = ["records", "inbox"] as const;
 export type Area = (typeof AREAS)[number];
 

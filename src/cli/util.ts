@@ -2,7 +2,7 @@
 
 import { loadModules, type ModulesConfig } from "../knowledge/modules";
 import type { Issue } from "../knowledge/record";
-import type { Io } from "./main";
+import type { Io } from "./io";
 import { toRepoPath } from "./root";
 
 export interface Ctx {

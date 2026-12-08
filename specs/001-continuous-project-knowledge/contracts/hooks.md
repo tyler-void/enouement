@@ -388,15 +388,27 @@ test that CI has to satisfy.
 Tier 2 must still open **no record file**. The check order is fixed: store present (tier 1),
 module membership, per-session dedup (module marker, then file marker), and only then records.
 
-**Measured 2026-10-31 — the budget is NOT met** (research.md §10). A miss costs about **+8.5 ms
-(p50)** over an empty `bun` program when `enou` runs from TypeScript source, and **+6.6 ms** from a
-single-file `bun build` bundle; the hook's own work is under 0.1 ms. The rest is runtime start-up and
-module loading: `node:fs` + `node:path` alone cost ~2.6 ms. What was cut on the way: lazy loading of
-command handlers (every command, not only the hook, paid for loading all of them) and of the view
-code, and dropping `node:crypto` from the read path (~6 ms). Closing the remaining gap belongs to
-spec 002's packaging choice — a bundle or a compiled binary — not to more code here. "Opens no record
-file" holds and is tested; the latency test is a regression guard at +15 ms, labelled as such, not a
-claim that +5 ms holds.
+> **Superseded 2026-12-08 — kept as it was measured (Principle IV):** **Measured 2026-10-31 — the budget is NOT met** (research.md §10). A miss costs about **+8.5 ms
+> (p50)** over an empty `bun` program when `enou` runs from TypeScript source, and **+6.6 ms** from a
+> single-file `bun build` bundle; the hook's own work is under 0.1 ms. The rest is runtime start-up and
+> module loading: `node:fs` + `node:path` alone cost ~2.6 ms. What was cut on the way: lazy loading of
+> command handlers (every command, not only the hook, paid for loading all of them) and of the view
+> code, and dropping `node:crypto` from the read path (~6 ms). Closing the remaining gap belongs to
+> spec 002's packaging choice — a bundle or a compiled binary — not to more code here. "Opens no record
+> file" holds and is tested; the latency test is a regression guard at +15 ms, labelled as such, not a
+> claim that +5 ms holds.
+
+**Met since 2026-12-08** (research.md §10). The gap was not packaging after all but what a miss
+loaded: `enou hook post-read` now runs a fast path first — `src/knowledge/hook-gate.ts`, which uses
+only Bun's own file APIs and the same pure module-resolution code and marker names as the full hook —
+and loads the full CLI only when the gate is not certain the read is a miss. Measured through the real
+binary: a miss costs **+1.7 ms** (p50) over an empty `bun` program, both for a file in no module and
+for a repeat read; the full hook's behaviour is unchanged. The gate only ever says "certainly a miss":
+any uncertainty — no `CLAUDE_PROJECT_DIR`, a path not spelled under it, an invalid `modules.yaml`, no
+session id — falls through to the full hook, and a test checks over a sequence of reads that whenever
+the gate says miss the full hook prints nothing. One known blind spot: the gate does not resolve
+symbolic links *inside* the repository, so a read through such a link can be treated as a miss — a
+view not shown on that read, never a wrong answer. The latency test now asserts the +5 ms budget.
 
 ### Injecting path — unchanged
 

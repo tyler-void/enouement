@@ -15,6 +15,8 @@ import { staticPrefix } from "./capture";
 import { loadModules, resolveModule, type ModuleDecl, type ModulesConfig } from "./modules";
 import { git, globMatch } from "./platform";
 import { STORE_DIR, loadStore } from "./store";
+import { fnv1a64, hashName, sessionKey } from "./hook-gate";
+export { fnv1a64, sessionKey };
 import { buildTrust, statusOf, type TrustView } from "./trust";
 // view.ts (and the why/symbols code behind it) loads only once a read has passed membership and
 // dedup: a tier-2 miss must cost little more than starting the runtime (contracts/hooks.md §6).
@@ -135,30 +137,6 @@ export function markerRoot(env: Record<string, string | undefined>, repoRoot?: s
 function insideOf(root: string, p: string): boolean {
   const rel = relative(safeRealpath(root), p);
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-}
-
-/**
- * FNV-1a, 64-bit, as hex. Marker names need to be stable and spread out, not secret — and loading
- * node:crypto costs ~6 ms, more than the whole tier-2 budget of a hook that fires on every read.
- */
-export function fnv1a64(s: string): string {
-  let h = 0xcbf29ce484222325n;
-  for (const b of new TextEncoder().encode(s)) {
-    h ^= BigInt(b);
-    h = (h * 0x100000001b3n) & 0xffffffffffffffffn;
-  }
-  return h.toString(16).padStart(16, "0");
-}
-
-export function sessionKey(id: unknown): string | null {
-  if (typeof id !== "string" || id === "") return null;
-  return /^[A-Za-z0-9_-]{1,128}$/.test(id) ? id : `h${fnv1a64(id)}`;
-}
-
-/** A readable, filesystem-safe marker name for a path; long paths fall back to a hash. */
-function hashName(s: string): string {
-  const enc = encodeURIComponent(s).replace(/\./g, "%2E");
-  return enc.length <= 180 ? enc : `h${fnv1a64(s)}`;
 }
 
 export class Markers {

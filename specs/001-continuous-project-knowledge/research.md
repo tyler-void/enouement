@@ -395,6 +395,23 @@ one accepted invariant, `enou` on `PATH` through a wrapper; `claude -p` 2.1.295)
    `enou accept` it, and did **not** accept it. `offers.jsonl` held exactly one offer; `records/` was
    unchanged.
 
+### Tier-2 budget met — **measured 2026-12-08**
+
+A miss loaded the whole CLI (command definitions, root discovery, store, record parser, secret
+scanner, `node:fs`, `node:path`) only to print nothing. A prototype doing just the miss work measured
+**+4.9 ms** with `node:fs`/`node:path` and **+2.9 ms** with Bun's own file APIs only (80 interleaved
+pairs against `bun -e 0`, Bun 1.4.5, this machine), so the cost was module loading, not the runtime.
+Shipped as `src/knowledge/hook-gate.ts` in front of the full hook. Through the real binary, 80
+interleaved pairs:
+
+| path | p50 | p95 | over `bun -e 0` (p50) |
+|---|---|---|---|
+| `bun -e 0` | 4.4 ms | 5.3 ms | — |
+| miss: repeat read | 6.1 ms | 6.8 ms | **+1.7 ms** |
+| miss: file in no module | 6.1 ms | 7.1 ms | **+1.7 ms** |
+
+Budget +5 ms: **met**. Before: +6.4 ms on the same Bun (1.4.5), +8.5 ms on 1.4.2.
+
 ## 11. Unmeasured — carried as risk, not as estimate
 
 | Unknown | Why it matters | Task |

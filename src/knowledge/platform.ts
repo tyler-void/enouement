@@ -35,3 +35,23 @@ export function git(args: string[], cwd: string): GitResult {
     return { code: 127, stdout: "", stderr: String(e) };
   }
 }
+
+/** All of stdin as text. Bun's own reader: loading node:fs just for this costs ~2 ms on a hook miss. */
+export function readStdinText(): Promise<string> {
+  return Bun.stdin.text();
+}
+
+/** A file's text, or null when it cannot be read. */
+export async function readTextFile(path: string): Promise<string | null> {
+  try {
+    const f = Bun.file(path);
+    return (await f.exists()) ? await f.text() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a regular file exists. */
+export function fileExists(path: string): Promise<boolean> {
+  return Bun.file(path).exists();
+}

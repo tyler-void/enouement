@@ -351,12 +351,12 @@ describe("latency (T049, T050) — measured in the same run as a baseline", () =
     expect(p95(pre)).toBeLessThan(p95(base) + 1);
   });
 
-  // The contract's tier-2 budget is p95 ≤ empty program + 5 ms (plan #12a). Measured here on
-  // 2026-10-31 it is NOT met: about +8.5 ms (p50) running from TypeScript source, +6.6 ms from a
-  // single-file bundle, while the hook's own work is under 0.1 ms (research.md §10). This test is a
-  // regression guard at +15 ms — labelled as such — not a claim that the budget holds. The guard
-  // compares medians: with 40 samples the p95 follows whatever else the machine is doing.
-  test("tier 2: a miss stays within the regression guard, and opens no record file (plan #12a)", () => {
+  // The contract's tier-2 budget is empty program + 5 ms (plan #12a). On 2026-10-31 it was not met
+  // (+8.5 ms) because a miss loaded the whole CLI; since 2026-12-08 main.ts asks hook-gate.ts first,
+  // and a miss measured +1.7 ms (research.md §10). This asserts the budget itself. It compares
+  // medians: with 40 samples a p95 follows whatever else the machine is doing; the p95 is measured
+  // and recorded separately.
+  test("tier 2: a miss stays within the budget, and opens no record file (plan #12a)", () => {
     const root = repo();
     chmodSync(join(root, ".knowledge/records"), 0o000);
     const payload = JSON.stringify({ session_id: "s", cwd: root, tool_input: { file_path: join(root, "docs/readme.md") } });
@@ -377,6 +377,6 @@ describe("latency (T049, T050) — measured in the same run as a baseline", () =
       chmodSync(join(root, ".knowledge/records"), 0o755);
     }
     const p50 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
-    expect(p50(miss) - p50(base)).toBeLessThan(15);
+    expect(p50(miss) - p50(base)).toBeLessThan(5);
   });
 });
