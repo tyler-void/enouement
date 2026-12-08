@@ -4,9 +4,8 @@
 defaults:
   view: { max_records: 20, max_summary: 120, max_file_records: 3 }
 modules:
-  - path: src/knowledge
-  - path: src/cli
-  - path: src/server.ts
-  - path: src/util
-  - path: bench/src
-    formerly: [src/backends]
+  - path: "src/knowledge"
+  - path: "src/cli"
+  - path: "src/server.ts"
+  - path: "bench/src"
+    formerly: ["src/backends"]
