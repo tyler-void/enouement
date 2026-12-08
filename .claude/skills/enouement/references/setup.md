@@ -18,6 +18,14 @@ writes files. Ask before declaring modules — what counts as a module is their 
   enou --help        # bun link puts enou in ~/.bun/bin, which Bun's installer adds to PATH
   ```
 
+Later steps copy files from the enouement checkout. Don't assume where it is — `bun link` made
+`enou` a symlink into it, so derive it:
+
+```bash
+ENOU_HOME=$(cd "$(dirname "$(readlink -f "$(command -v enou)")")/../.." && pwd)   # the checkout root
+ls "$ENOU_HOME/.githooks"                                                         # pre-commit, pre-push
+```
+
 ## 1. Create the store
 
 From the root of the target repository:
@@ -52,6 +60,12 @@ as `formerly`).
 Merge this into the repository's `.claude/settings.json` (committed, so it applies to anyone using
 Claude Code here) — or `.claude/settings.local.json` for the person alone. Merge, don't overwrite:
 keep any hooks and permissions already there.
+
+Claude Code guards its own settings files, so this write asks the person for permission (and is
+refused outright in a non-interactive session). If it is refused, don't look for another way to write
+it: give the person the exact block below to paste, and say what stays off until they do — knowledge
+is not delivered on reads, there is no capture offer at the end of a session, and nothing stops an
+agent from running `enou accept`.
 
 ```json
 {
@@ -120,7 +134,7 @@ Every hook starts with a shell check, so in a clone without `.knowledge/`, or on
 `enou lint` checks the store before commits and pushes. If the repository has no other git hooks:
 
 ```bash
-mkdir -p .githooks && cp ~/src/enouement/.githooks/pre-commit ~/src/enouement/.githooks/pre-push .githooks/
+mkdir -p .githooks && cp "$ENOU_HOME/.githooks/pre-commit" "$ENOU_HOME/.githooks/pre-push" .githooks/
 git config core.hooksPath .githooks
 ```
 
@@ -133,7 +147,7 @@ So that Claude Code knows how to use enouement in every project, link this skill
 skills once:
 
 ```bash
-ln -s ~/src/enouement/.claude/skills/enouement ~/.claude/skills/enouement
+ln -s "$ENOU_HOME/.claude/skills/enouement" ~/.claude/skills/enouement   # skip if it already exists
 ```
 
 ## 6. Other agents (optional)
