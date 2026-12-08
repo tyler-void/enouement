@@ -7,22 +7,18 @@ repository next to the code it explains, and is still there, and still findable,
 Built for solo developers, small teams and solo builders. No server, no network, no API key: plain
 files in your repo and a command-line tool.
 
-## Status: pre-alpha, usable from a clone of the spec branch
+## Status: pre-alpha, usable from a clone
 
-- **Spec 001 (continuous project knowledge) is implemented on the
-  [`001-continuous-project-knowledge`](https://github.com/tyler-void/enouement/tree/001-continuous-project-knowledge) branch, not yet on `main`**: capture, acceptance,
-  `why`, `brief`, module views, the Claude Code hooks, the integrity check, git hooks, CI, the MCP
-  server and the spec-kit extension. Everything below describes that branch.
-- **`main` still carries the earlier work** that spec 001 replaces: a small MCP server with two tools
-  (`get_context`, `update_context`) and the benchmark harness in `bench/`. Use the branch.
-- Not published to npm yet: install from a clone (below). Packaging is spec 002
-  ([#1](https://github.com/tyler-void/enouement/issues/1)), which also renames the remaining legacy
+- Spec 001 (continuous project knowledge) is implemented and on `main`: capture, acceptance, `why`,
+  `brief`, module views, the Claude Code hooks, the integrity check, git hooks, CI, the MCP server, the
+  spec-kit extension and the Claude Code skill.
+- Not published to npm yet: install from a clone (below). Packaging is spec 002 (not yet
+  written), which also renames the remaining legacy
   identifiers — the package is still called `eco-mcp`, and so is the MCP server's binary.
 - `enou recall` (free-text search) deliberately refuses: it ships only once a ranker clears a bar
   registered before it was built.
-- Not done yet: the blind evaluation of spec 001's success criteria. Its question sets must be written
-  by the owner, outside any agent session, before any history is backfilled — so the measured claims
-  that evaluation would support are not made here.
+- The blind evaluation of spec 001's success criteria is not run — the owner evaluates the tool by
+  daily use — so the measured claims that evaluation would have supported are not made here.
 
 ## How it works
 
@@ -53,7 +49,7 @@ anyone, later       ──enou why src/billing/tax.ts  /  enou brief <paths>  / 
 Requires [Bun](https://bun.sh) ≥ 1.3 and git.
 
 ```bash
-git clone -b 001-continuous-project-knowledge https://github.com/tyler-void/enouement ~/src/enouement
+git clone https://github.com/tyler-void/enouement ~/src/enouement
 cd ~/src/enouement && bun install && bun link     # puts `enou` (and the `eco-mcp` server) on PATH
 enou --help
 ```
@@ -61,7 +57,7 @@ enou --help
 ## Set it up in a repository
 
 The full guide — store, modules, Claude Code hooks and deny rules, git hooks, MCP — is
-[`.claude/skills/enouement/references/setup.md`](https://github.com/tyler-void/enouement/blob/001-continuous-project-knowledge/.claude/skills/enouement/references/setup.md). The
+[`.claude/skills/enouement/references/setup.md`](.claude/skills/enouement/references/setup.md). The
 short version, from the root of your repo:
 
 ```bash
@@ -99,7 +95,7 @@ With the skill installed you can also just ask Claude Code: *"set up enouement i
 Exit codes: 0 ok · 1 refused (bad input, a validation failure, a secret detected) · 2 lint findings ·
 3 the tool itself failed.
 
-## Repo layout (on the `001-continuous-project-knowledge` branch)
+## Repo layout
 
 - `src/knowledge/` — the core: record format and canonical writer, stores, trust, modules, why,
   views, brief, lint, hooks. `platform.ts` is the only file that touches Bun-specific APIs.
@@ -132,9 +128,9 @@ fresh, committed beside the code, waiting for whoever arrives next. Usually that
   grep baseline and its structural baseline were asked different questions, so the comparison is not
   like-for-like. Treat both numbers as unreliable until a corrected measurement lands. They back no
   claim in this README; retrieval is not part of the product.
-- **The read hook's "nothing to do" path misses its latency budget** — about 8.5 ms over an empty Bun
-  program against a 5 ms target, all of it runtime start-up (measured; spec research §10). Closing it
-  is a packaging decision for spec 002.
+- **Long git histories make `why` slower.** On a repository with ~80,000 commits, following one
+  file's renames costs 1–7 s (measured; spec research §11.3). Personal-project histories are far
+  smaller: at 10,000 records in a short history `enou why` takes about 0.2 s end to end.
 
 History: `find_concept` and `run_command` were removed on 2026-07-28 for returning confidently wrong
 output; `search_structure`, `retrieve` and `repo_map` followed on 2026-09-21 with the scope change,
