@@ -18,9 +18,8 @@ files in your repo and a command-line tool.
   identifiers — the package is still called `eco-mcp`, and so is the MCP server's binary.
 - `enou recall` (free-text search) deliberately refuses: it ships only once a ranker clears a bar
   registered before it was built.
-- Not done yet: the blind evaluation of spec 001's success criteria. Its question sets must be written
-  by the owner, outside any agent session, before any history is backfilled — so the measured claims
-  that evaluation would support are not made here.
+- The blind evaluation of spec 001's success criteria is not run — the owner evaluates the tool by
+  daily use — so the measured claims that evaluation would have supported are not made here.
 
 ## How it works
 
@@ -130,9 +129,6 @@ fresh, committed beside the code, waiting for whoever arrives next. Usually that
   grep baseline and its structural baseline were asked different questions, so the comparison is not
   like-for-like. Treat both numbers as unreliable until a corrected measurement lands. They back no
   claim in this README; retrieval is not part of the product.
-- **The read hook's "nothing to do" path misses its latency budget** — about 8.5 ms over an empty Bun
-  program against a 5 ms target, all of it runtime start-up (measured; spec research §10). Closing it
-  is a packaging decision for spec 002.
 - **Long git histories make `why` slower.** On a repository with ~80,000 commits, following one
   file's renames costs 1–7 s (measured; spec research §11.3). Personal-project histories are far
   smaller: at 10,000 records in a short history `enou why` takes about 0.2 s end to end.

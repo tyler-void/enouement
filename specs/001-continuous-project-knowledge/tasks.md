@@ -3,13 +3,21 @@
 **Feature**: `001-continuous-project-knowledge` | **Plan**: [plan.md](plan.md) | **Spec**: [spec.md](spec.md)
 **Generated**: 2026-09-21 · **Amended**: 2026-10-31 (drafts and acceptance, symbols, `brief`,
 one command definition, read-hook fixes, measured recall — spec.md, Session 2026-10-31) ·
-**Implemented** (2026-10-31): every task marked [x]. Still open: the owner-only tasks (T019a/b/c, T040a/b,
-T042, T075–T078 — question sets written outside any agent session), the checkpoints that depend on
-them (T041, T057), T050's latency half, and the polish tasks noted below. Tasks added by the amendment carry a letter suffix so that no
+**Implemented** (2026-12-08): every task marked [x]. Closed without being done, by owner decision: the
+blind evaluation (T019a/b/c, T040a/b, T075–T078 — see the decision below). Open: T073 (README on
+`main`, done by the merge). Tasks added by the amendment carry a letter suffix so that no
 existing task number changes meaning.
 
 Tests are included because plan.md lists 23 of them as mandatory (14 original + 9 added 2026-10-31), each tied to a failure that is
 silent without it.
+
+
+> **Owner decision, 2026-12-08:** the blind evaluation is not run. The owner evaluates the tool by
+> using it daily instead. T019a/b/c, T040a/b and T075–T078 are therefore **closed without being done**
+> — kept here, not deleted (Principle IV). Consequences: SC-001–SC-004 and SC-015 stay "no data" by
+> decision; `recall` stays a refusing stub (it may only ship past a measured bar, and none will be
+> registered); T041's dependency on T040a is moot, and its MVP functionality is verified by T057;
+> T042 no longer waits on T019a and is done as a draft for the owner to accept.
 
 ## Ordering constraints, as dependencies
 
@@ -176,6 +184,7 @@ hash is.
 **Goal**: an agent starting work in a declared module is handed a bounded current-truth view, unasked.
 
 - [ ] T042 [US3] **First dogfood record: the naming decision** (ordering constraint 4). `kind: decision`, `provenance: backfilled` — it documents a choice already made, so `contemporaneous` would misreport what it measures. `source`: the commit that added research.md §7. Content: `enouement` chosen; `eco-mcp`, `cairn`, `eco-harness` rejected with reasons; binary `enou` because the short forms were taken. Written as a draft and accepted unedited (ordering constraint 5). Depends on: **T018**, **T019a**, T020, T020a
+  > **2026-12-08:** written as draft `01M9B755P0SC1SKAB37RKDKB72` (`enou record`, backfilled from 869ed6e). Accepting it is the owner's step; this task closes when he runs `enou accept 01M9B755P0SC1SKAB37RKDKB72`.
 - [x] T043 [US3] Implement `src/knowledge/view.ts` — **current records only: superseded records are excluded entirely** (the view is current truth, not history; `enou log` is where history lives). Selection by kind priority (invariant → gotcha → convention → decision), then ULID descending, top N; grouped by kind on display; overflow line naming the `log` command. Redacted records are **not** excluded — they stay in place rendered as `[redacted]` (T045). Records only, through `trust.ts`. Depends on: **T018**, T009a, T010, T020a
 - [x] T044 [US3] Implement `enou view <module>` and `enou log <module>`; **neither writes a file**. Depends on: T043
 - [x] T044a [US3] Implement `enou show <ULID>` — one record or draft with its **computed** status and derived implementing commit (contracts/cli.md). Depends on: T043, T022
@@ -193,8 +202,8 @@ hash is.
 ### US3 tests
 
 - [x] T049 [P] [US3] Test (plan #12): tier-1 pre-filter exits 0 under **5 ms p95**, measured against a bare `sh -c 'exit 0'` baseline in the same run. Depends on: T047
-- [ ] T050 [P] [US3] Test (plan #12a): tier-2 miss stays within *(p95 of an empty program on the same runtime, same run) + 5 ms* and opens no record file. **Relative**, so it survives a hardware change. Depends on: T048
-  > **2026-10-31:** the functional half passes (a miss opens no record file). The latency half is **not met**: +8.5 ms over an empty Bun program (budget +5 ms), all of it runtime start-up — measured, research.md §10. Left open for spec 002's packaging decision.
+- [x] T050 [P] [US3] Test (plan #12a): tier-2 miss stays within *(p95 of an empty program on the same runtime, same run) + 5 ms* and opens no record file. **Relative**, so it survives a hardware change. Depends on: T048
+  > **2026-12-08: met** — +1.7 ms with the read-hook fast path (research.md §10). Earlier note, kept: **2026-10-31:** the functional half passes (a miss opens no record file). The latency half is **not met**: +8.5 ms over an empty Bun program (budget +5 ms), all of it runtime start-up — measured, research.md §10. Left open for spec 002's packaging decision.
 - [x] T051 [P] [US3] Test (plan #11): with `enou` absent from PATH, and separately with no `.knowledge/`, every agent hook and the git hook exits 0 and writes **nothing** to stdout or stderr (FR-042). Depends on: T047
 - [x] T052 [P] [US3] Test: view is byte-identical across two renders of an unchanged record set (SC-011), and across machines. Depends on: T043
 - [x] T053 [P] [US3] Test: kind priority outranks recency — an invariant from last year appears above a decision from today. Depends on: T043

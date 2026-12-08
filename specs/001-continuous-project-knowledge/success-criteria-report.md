@@ -6,7 +6,11 @@ test; each test is a constructed case, not a sample of real use, so it shows the
 how often it happens in practice. Numbers labelled **measured** come from a committed harness and are
 recorded with their method in research.md §10–§11.
 
-## The blind evaluation has not started
+## The blind evaluation will not be run — owner decision, 2026-12-08
+
+The owner chose to evaluate the tool by daily use instead. The rows below that depend on it stay
+**no data** by decision, not by omission. The original reasoning is kept:
+
 
 SC-001, SC-002, SC-002a, SC-003, SC-004 and the capture half of SC-007 are measured on a question set
 that the repository owner writes **outside any agent session**, committed first only as a hash
