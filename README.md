@@ -12,8 +12,8 @@ files in your repo and a command-line tool.
 - Spec 001 (continuous project knowledge) is implemented and on `main`: capture, acceptance, `why`,
   `brief`, module views, the Claude Code hooks, the integrity check, git hooks, CI, the MCP server, the
   spec-kit extension and the Claude Code skill.
-- Not published to npm yet: install from a clone (below). Packaging is spec 002
-  ([#1](https://github.com/tyler-void/enouement/issues/1)), which also renames the remaining legacy
+- Not published to npm yet: install from a clone (below). Packaging is spec 002 (not yet
+  written), which also renames the remaining legacy
   identifiers — the package is still called `eco-mcp`, and so is the MCP server's binary.
 - `enou recall` (free-text search) deliberately refuses: it ships only once a ranker clears a bar
   registered before it was built.
