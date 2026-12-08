@@ -522,6 +522,11 @@ because this repository has one commit (§11.3 is the long-history case).
 adding commit: **p50 10.2 ms, p95 12.0 ms at 10⁴**, with **0/384 mismatches** against the
 per-record answer (0/41 at 10³). This is per-invocation caching of git output, not an index.
 
+*Re-measured 2026-12-08, after the batched lookup shipped (77ad8f7), same harness, 10 runs, Bun 1.4.5:*
+`whyPath` with git **151.9 / 159.5 ms** at 10⁴ (was 1670.4 / 2379.2); the `enou why` process
+**188.4 / 202.6 ms** (was 1720.5 / 1790.0) — at the 200 ms budget. 10³: 17.1 / 19.2 ms and
+42.6 / 43.8 ms. Piped output arrived complete at both sizes (52,116 and 484,712 bytes).
+
 **A product bug found by this harness**: `enou why --json` piped to another process lost the end
 of its output at 10⁴ — 484,712 bytes written, 475,072 / 438,528 / 475,072 bytes received in three
 runs. `src/cli/main.ts` calls `process.exit()` straight after `process.stdout.write`, which can

@@ -133,6 +133,9 @@ fresh, committed beside the code, waiting for whoever arrives next. Usually that
 - **The read hook's "nothing to do" path misses its latency budget** — about 8.5 ms over an empty Bun
   program against a 5 ms target, all of it runtime start-up (measured; spec research §10). Closing it
   is a packaging decision for spec 002.
+- **Long git histories make `why` slower.** On a repository with ~80,000 commits, following one
+  file's renames costs 1–7 s (measured; spec research §11.3). Personal-project histories are far
+  smaller: at 10,000 records in a short history `enou why` takes about 0.2 s end to end.
 
 History: `find_concept` and `run_command` were removed on 2026-07-28 for returning confidently wrong
 output; `search_structure`, `retrieve` and `repo_map` followed on 2026-09-21 with the scope change,

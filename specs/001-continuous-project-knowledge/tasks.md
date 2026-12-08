@@ -161,7 +161,7 @@ hash is.
 - [x] T039 [P] [US2] Test: a file with no records produces a plain "no records" answer, not an inferred rationale. Depends on: T035
 - [x] T039a [P] [US2] Test (plan #19): a name defined in two files lists both with **zero** records; a declared symbol returns its record without searching; a nested member the patterns cannot see is "no definition found", never another file's records. Depends on: T033a
 - [x] T039b [P] [US2] Test (plan #14, `why` part): with a draft seeded beside every record, `why` never returns a draft without `--include-drafts`, a superseding draft does not mark its target superseded, and a `Knowledge-Record:` trailer naming a draft contributes nothing. Depends on: T033
-- [ ] T039c [US2] **Measure** the literal definition search with a committed harness on a public repository of 10⁴–10⁵ tracked files, p50/p95 per symbol, labelled measured with its method in research.md §11 (Principle I). Depends on: T033a
+- [x] T039c [US2] **Measure** the literal definition search with a committed harness on a public repository of 10⁴–10⁵ tracked files, p50/p95 per symbol, labelled measured with its method in research.md §11 (Principle I). Depends on: T033a
 - [ ] T040a [US2] **Blind backfill.** Capture the June/July/September history as drafts with `provenance: backfilled`, and accept or reject each **unedited** — the person accepting wrote the questions, so an edit before the reveal would leak them (spec.md, Success Criteria). The questions are not in the tree at this point (T019a), so this is blind by construction rather than by promise. Depends on: **T019a**, T036, T020a
 - [ ] T040b [US2] **Reveal and evaluate.** After T019b, run the evaluation set and report SC-002/SC-002a/SC-003 as *k/N* **per provenance population**, never merged; `N=0` populations as "no data"; raw counts where N is too small for a percentage. Depends on: T019b, T019c
 
@@ -222,7 +222,8 @@ hash is.
   - **(f)** the coexistence note: tools that replace `Read` can stop the read hook firing; `enou brief` and `enou view` are the explicit path
   Depends on: T048, T020a
 
-- [ ] **T057 — CHECKPOINT: personal dogfood.** US3 complete: capture is automatic *and* delivery is automatic, so an agent working in a declared module is handed knowledge without anyone running a command. This is the first point at which the tool is worth installing for yourself. Depends on: T055, T055g, T056
+- [x] **T057 — CHECKPOINT: personal dogfood.** US3 complete: capture is automatic *and* delivery is automatic, so an agent working in a declared module is handed knowledge without anyone running a command. This is the first point at which the tool is worth installing for yourself. Depends on: T055, T055g, T056
+  > **2026-12-08:** verified end to end in a fresh repository set up by references/setup.md: a real `claude -p` session was handed the module view on read, respected the recorded invariant, and wrote one draft at the Stop offer without accepting it; the person accepted it and `why`, `lint --range` and the MCP server answered from it.
 
 
 ---
@@ -269,10 +270,10 @@ may never run: a bar that is not met is a result, recorded as such (Principle V)
 
 ## Phase 9: Polish
 
-- [ ] T071 [P] Re-measure `why` latency against the real store and compare with research.md §3's 153 ms at 10k
-- [ ] T072 [P] Measure `git log --follow` and `--grep` cost on a repository with 10⁴–10⁵ commits (research.md §11 open risk). If git dominates, cache git output per invocation rather than indexing records
+- [x] T071 [P] Re-measure `why` latency against the real store and compare with research.md §3's 153 ms at 10k
+- [x] T072 [P] Measure `git log --follow` and `--grep` cost on a repository with 10⁴–10⁵ commits (research.md §11 open risk). If git dominates, cache git output per invocation rather than indexing records
 - [ ] T073 [P] Update `README.md` on `main` once the MVP lands — it currently says nothing is installable
-- [ ] T074 Report all success criteria with denominators, populations separated, `N=0` as "no data"
+- [x] T074 Report all success criteria with denominators, populations separated, `N=0` as "no data"
 
 ---
 
