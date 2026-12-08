@@ -7,7 +7,9 @@ description: >-
   accept; and set enouement up in an existing project. Use this whenever the repository has a
   `.knowledge/` directory, whenever the user mentions enouement, enou, project knowledge, project memory,
   "remember this decision", "why is this like this", or asks to install or set up knowledge capture in a
-  repo — and when you finish a change in a repo that uses it, even if nobody asks you to record anything.
+  repo; when a new project is being kicked off (git init, a fresh repo, scaffolding an app), since the
+  store belongs in it from the first commit; and when you finish a change in a repo that uses it, even if
+  nobody asks you to record anything.
 ---
 
 # enouement

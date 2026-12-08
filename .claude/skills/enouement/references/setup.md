@@ -1,6 +1,9 @@
-# Setting enouement up in an existing repository
+# Setting enouement up in a repository
 
-For a personal project or a small team's repo. Nothing here needs a network connection once enouement
+For a personal project or a small team's repo, existing or brand new. For a new project, do this as
+part of the kickoff — right after `git init` and the first scaffold — so the first decisions are
+captured while they are being made; at that point `src/` (or whatever the scaffold created) may be the
+only module, and that is fine. Nothing here needs a network connection once enouement
 itself is installed, and every step is a plain file in the repository you can review in the diff.
 
 Work through the steps in order and tell the person what you are about to change before each step that
@@ -57,9 +60,16 @@ as `formerly`).
 
 ## 3. Claude Code: the hooks and the deny rules
 
-Merge this into the repository's `.claude/settings.json` (committed, so it applies to anyone using
-Claude Code here) — or `.claude/settings.local.json` for the person alone. Merge, don't overwrite:
-keep any hooks and permissions already there.
+First check whether the person already has these hooks at user level: if `~/.claude/settings.json`
+contains `enou hook post-read`, they run in every repository that has a `.knowledge/` directory, and
+they do nothing anywhere else. Then this step is only needed if other people use Claude Code on this
+repository; tell the person and skip it otherwise. Having both is harmless — Claude Code runs an
+identical hook command once (observed with SessionStart, Claude Code, 2026-12-08).
+
+Otherwise merge this into the repository's `.claude/settings.json` (committed, so it applies to anyone
+using Claude Code here) — or `.claude/settings.local.json` for the person alone — or, to cover every
+project of theirs at once, `~/.claude/settings.json`. Merge, don't overwrite: keep any hooks and
+permissions already there.
 
 Claude Code guards its own settings files, so this write asks the person for permission (and is
 refused outright in a non-interactive session). If it is refused, don't look for another way to write
