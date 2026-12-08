@@ -100,5 +100,8 @@ if (import.meta.main) {
     out: (t) => process.stdout.write(t.endsWith("\n") ? t : `${t}\n`),
     err: (t) => process.stderr.write(t.endsWith("\n") ? t : `${t}\n`),
   });
-  process.exit(code);
+  // Never exit explicitly: an explicit exit ends the process before a large write to a pipe has drained, and the
+  // reader gets a truncated answer (measured: 131,072 of 2,177,108 bytes; research.md §11.2). With
+  // the exit code set, the process ends on its own once stdout and stderr are flushed.
+  process.exitCode = code;
 }

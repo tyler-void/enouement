@@ -148,3 +148,9 @@ describe("main: exit codes (contracts/cli.md)", () => {
     expect(r.stdout).toContain("no findings");
   });
 });
+
+test("the CLI never calls process.exit — it truncates large output written to a pipe (research.md §11.2)", () => {
+  const src = require("node:fs").readFileSync(join(import.meta.dir, "..", "src", "cli", "main.ts"), "utf8");
+  expect(src).not.toMatch(/process\.exit\(/);
+  expect(src).toContain("process.exitCode = code");
+});
