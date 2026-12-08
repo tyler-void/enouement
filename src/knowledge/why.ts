@@ -75,9 +75,27 @@ export function implementingCommits(root: string): Map<string, string> {
 
 /** Every name the file has had, following git's rename detection (FR-038). */
 export function renameHistory(root: string, path: string): string[] {
-  const r = git(["log", "--follow", "--name-only", "--format=", "--", path], root);
+  const r = git(["log", "--follow", "--name-status", "--format=", "--", path], root);
   if (r.code !== 0) return [];
-  return [...new Set(r.stdout.split("\n").filter(Boolean))].filter((p) => p !== path);
+  // Newest first. Follow the chain through renames (R) only. A copy (C) means the history beyond it
+  // belongs to another file that still exists, and `--follow` would carry on into it: stop there,
+  // or `why` would answer with another file's records — a confident wrong answer (research.md §11.3).
+  const former: string[] = [];
+  let current = path;
+  for (const line of r.stdout.split("\n")) {
+    const [status, from, to] = line.split("\t");
+    if (!status || !from) continue;
+    if (status.startsWith("C") && to === current) break;
+    if (status.startsWith("R") && to === current) {
+      if (!former.includes(from) && from !== path) former.push(from);
+      current = from;
+    }
+  }
+  if (!former.length) return former;
+  // A name still tracked as a separate file is not a former name of this one.
+  const tracked = git(["ls-files", "--", ...former], root);
+  const still = new Set(tracked.code === 0 ? tracked.stdout.split("\n").filter(Boolean) : []);
+  return former.filter((f) => !still.has(f));
 }
 
 /** Record ids named by `Knowledge-Record:` trailers on commits touching `paths`, with the commits. */

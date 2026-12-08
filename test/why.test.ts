@@ -218,3 +218,31 @@ describe("a path only a draft mentions", () => {
     expect(r.out).toContain("1 draft about this path is waiting");
   });
 });
+
+describe("rename history takes renames, never copies (research.md §11.3)", () => {
+  test("a file copied from another — which still exists — does not inherit the other file's records", async () => {
+    const root = tempRoot();
+    gitInit(root);
+    const body = Array.from({ length: 40 }, (_, i) => `export const line${i} = ${i}; // shared body so git sees a copy\n`).join("");
+    put(root, "src/original.ts", body);
+    putRecord(root, "records", front({ id: IDS.a, paths: ["src/original.ts"], summary: "about the original only" }));
+    commitAll(root, "add original");
+    put(root, "src/copy.ts", body);
+    put(root, "src/original.ts", body + "export const changed = true;\n");
+    commitAll(root, "copy it, and change the original in the same commit");
+    const a = await why(root, "src/copy.ts");
+    expect(ids(a)).toEqual([]);
+    expect(a.names).toEqual(["src/copy.ts"]);
+  });
+
+  test("a true rename still answers from the old name", async () => {
+    const root = tempRoot();
+    gitInit(root);
+    put(root, "src/before.ts", "export const a = 'enough content for rename detection to be sure';\n");
+    putRecord(root, "records", front({ id: IDS.a, paths: ["src/before.ts"] }));
+    commitAll(root, "add");
+    sh(root, "git", ["mv", "src/before.ts", "src/after.ts"]);
+    commitAll(root, "rename");
+    expect(ids(await why(root, "src/after.ts"))).toEqual([IDS.a]);
+  });
+});
