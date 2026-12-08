@@ -9,10 +9,9 @@ files in your repo and a command-line tool.
 
 ## Status: pre-alpha, usable from a clone
 
-- Spec 001 (continuous project knowledge) is implemented on the
-  [`001-continuous-project-knowledge`](https://github.com/tyler-void/enouement/tree/001-continuous-project-knowledge)
-  branch: capture, acceptance, `why`, `brief`, module views, the Claude Code hooks, the integrity
-  check, git hooks, CI, the MCP server and the spec-kit extension.
+- Spec 001 (continuous project knowledge) is implemented and on `main`: capture, acceptance, `why`,
+  `brief`, module views, the Claude Code hooks, the integrity check, git hooks, CI, the MCP server, the
+  spec-kit extension and the Claude Code skill.
 - Not published to npm yet: install from a clone (below). Packaging is spec 002
   ([#1](https://github.com/tyler-void/enouement/issues/1)), which also renames the remaining legacy
   identifiers — the package is still called `eco-mcp`, and so is the MCP server's binary.
