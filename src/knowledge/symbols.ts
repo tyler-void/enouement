@@ -8,6 +8,8 @@
 //
 // v1 covers TypeScript and JavaScript.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { git } from "./platform";
 import { parseSymbol } from "./record";
 import type { TrustView } from "./trust";
@@ -36,21 +38,94 @@ export function definitionPatterns(name: string): string[] {
 
 export type SearchResult = { ok: true; definitions: Definition[] } | { ok: false; reason: string };
 
-/** Literal definition search over tracked files — the working tree's, or those at `rev`. */
-export function findDefinitions(root: string, name: string, rev?: string): SearchResult {
-  const args = ["grep", "-n", "-I", "-E", "--no-color", ...definitionPatterns(name).flatMap((p) => ["-e", p])];
-  if (rev) args.push(rev);
-  args.push("--", ...SOURCE_PATHSPECS);
-  const r = git(args, root);
-  if (r.code === 1) return { ok: true, definitions: [] }; // git grep: no match
-  if (r.code !== 0) return { ok: false, reason: r.stderr.trim() || `git grep exited ${r.code}` };
-  const definitions: Definition[] = [];
-  for (const line of r.stdout.split("\n")) {
-    if (!line) continue;
-    // `path:line:text`, or `rev:path:line:text` when a revision was given
-    const parts = line.split(":");
-    const [path, lineNo] = rev ? [parts[1]!, parts[2]!] : [parts[0]!, parts[1]!];
-    definitions.push({ path, line: Number(lineNo) });
+/**
+ * The same definition rules as `definitionPatterns`, as ONE Perl-compatible pattern — also valid as a
+ * JavaScript RegExp. One pattern over every file is what makes the search fast: five ERE patterns
+ * cost ~870 ms p50 on a 15,573-file repository, this one 62 ms (measured, research.md §11.1).
+ */
+export function definitionRegex(name: string): string {
+  const n = name.replace(/\$/g, "\\$");
+  const S = "[ \\t\\r\\f\\v]";
+  const lead = `(?:export${S}+)?(?:default${S}+)?(?:declare${S}+)?`;
+  const kinds = [
+    `(?:async${S}+)?function${S}*\\*?${S}*`,
+    `(?:abstract${S}+)?class${S}+`,
+    `(?:const|let|var)${S}+`,
+    `(?:interface|type|namespace|module)${S}+`,
+    `(?:const${S}+)?enum${S}+`,
+  ];
+  return `^${lead}(?:${kinds.join("|")})${n}(?![A-Za-z0-9_$])`;
+}
+
+let pcre: boolean | undefined;
+
+/** Whether this git was built with PCRE — probed once per process, never assumed (it is a build option). */
+export function gitHasPcre(root: string): boolean {
+  if (pcre === undefined) {
+    const r = git(["grep", "-P", "-q", "-e", "x", "--", ".enou-pcre-probe-matches-nothing"], root);
+    pcre = r.code === 0 || r.code === 1; // 1 is "no match"; without PCRE git exits 128
+  }
+  return pcre;
+}
+
+function parseZ(stdout: string, rev?: string): Definition[] {
+  // `git grep -z -n`: path NUL line NUL text NL — no field can be confused with a ':' in a path.
+  const out: Definition[] = [];
+  for (const rec of stdout.split("\n")) {
+    if (!rec) continue;
+    const [rawPath, lineNo] = rec.split("\0");
+    if (!rawPath || !lineNo) continue;
+    const path = rev && rawPath.startsWith(`${rev}:`) ? rawPath.slice(rev.length + 1) : rawPath;
+    out.push({ path, line: Number(lineNo) });
+  }
+  return out;
+}
+
+/**
+ * Literal definition search over tracked files — the working tree's, or those at `rev`. With PCRE:
+ * one `git grep -P`. Without: a fixed-string `git grep -l` for candidate files, then the same regex
+ * in JavaScript over just those files (88 ms p50 on the same repository). Both return exactly what
+ * the five ERE patterns returned (identical on all 12 measured symbols, research.md §11.1).
+ */
+export function findDefinitions(root: string, name: string, rev?: string, opts: { strategy?: "pcre" | "js" } = {}): SearchResult {
+  const strategy = opts.strategy ?? (gitHasPcre(root) ? "pcre" : "js");
+  let definitions: Definition[];
+  if (strategy === "pcre") {
+    const args = ["grep", "-n", "-z", "-I", "-P", "--no-color", "-e", definitionRegex(name)];
+    if (rev) args.push(rev);
+    args.push("--", ...SOURCE_PATHSPECS);
+    const r = git(args, root);
+    if (r.code === 1) return { ok: true, definitions: [] }; // git grep: no match
+    if (r.code !== 0) return { ok: false, reason: r.stderr.trim() || `git grep exited ${r.code}` };
+    definitions = parseZ(r.stdout, rev);
+  } else {
+    const args = ["grep", "-l", "-z", "-I", "-F", "--no-color", "-e", name];
+    if (rev) args.push(rev);
+    args.push("--", ...SOURCE_PATHSPECS);
+    const r = git(args, root);
+    if (r.code === 1) return { ok: true, definitions: [] };
+    if (r.code !== 0) return { ok: false, reason: r.stderr.trim() || `git grep exited ${r.code}` };
+    const re = new RegExp(definitionRegex(name));
+    definitions = [];
+    for (const raw of r.stdout.split("\0")) {
+      if (!raw) continue;
+      const path = rev && raw.startsWith(`${rev}:`) ? raw.slice(rev.length + 1) : raw;
+      let text: string;
+      if (rev) {
+        const show = git(["show", `${rev}:${path}`], root);
+        if (show.code !== 0) continue;
+        text = show.stdout;
+      } else {
+        try {
+          text = readFileSync(join(root, path), "utf8");
+        } catch {
+          continue;
+        }
+      }
+      text.split("\n").forEach((l, i) => {
+        if (re.test(l)) definitions.push({ path, line: i + 1 });
+      });
+    }
   }
   definitions.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line));
   return { ok: true, definitions };

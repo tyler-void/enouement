@@ -246,3 +246,23 @@ describe("rename history takes renames, never copies (research.md §11.3)", () =
     expect(ids(await why(root, "src/after.ts"))).toEqual([IDS.a]);
   });
 });
+
+describe("definition search strategies agree (research.md §11.1)", () => {
+  test("PCRE and the fixed-string + JavaScript fallback return the same definitions", async () => {
+    const { findDefinitions } = await import("../src/knowledge/symbols");
+    const root = tempRoot();
+    gitInit(root);
+    put(root, "src/a.ts", "export function one() {}\nexport default class Two {}\nexport const three = 3;\ninterface Four {}\nexport declare enum Five {}\nfunction* six() {}\nconst sevenish = 7;\n  const one = 'nested';\n");
+    put(root, "src/b.ts", "export async function one() {}\ntype Four = string;\nlet $ = 1;\n");
+    commitAll(root, "defs");
+    for (const name of ["one", "Two", "three", "Four", "Five", "six", "seven", "$", "absent"]) {
+      const p = findDefinitions(root, name, undefined, { strategy: "pcre" });
+      const j = findDefinitions(root, name, undefined, { strategy: "js" });
+      expect(p).toEqual(j);
+    }
+    const one = findDefinitions(root, "one", undefined, { strategy: "pcre" });
+    expect(one.ok && one.definitions).toEqual([{ path: "src/a.ts", line: 1 }, { path: "src/b.ts", line: 1 }]);
+    const seven = findDefinitions(root, "seven", undefined, { strategy: "pcre" });
+    expect(seven.ok && seven.definitions).toEqual([]);
+  });
+});

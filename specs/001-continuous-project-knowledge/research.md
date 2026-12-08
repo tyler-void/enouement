@@ -487,6 +487,14 @@ A is worse for common names: passing hundreds of files as pathspecs is itself sl
 use B when git supports PCRE (it is a build option, so detect it with a probe call and do not
 assume it), and C otherwise. Neither adds a dependency, an index, or anything to the repository.
 
+**Implemented 2026-12-08 — measured.** `findDefinitions` now uses B when a probe shows git has PCRE,
+and C otherwise; the old five ERE patterns remain only for checking a single file (`stillDefines`).
+Same fixture, same machine, one run per symbol, comparing the old search with both new strategies for
+17 symbols (the 12 above plus `Disposable`, `localize`, `registerAction2`, `$`, `getWindow`):
+**0/17 mismatches**. Old search 867–1653 ms; **PCRE 61–66 ms**; the JavaScript fallback 53–338 ms —
+inside the 200 ms budget for most names, outside it for very common ones (`$`, `Disposable`), and used
+only where git was built without PCRE.
+
 #### 11.2 `why` latency on synthetic stores — T071 — **measured**
 
 **Method**: `bun bench/src/knowledge/why-latency.ts 20` builds a deterministic store (seeded PRNG)
