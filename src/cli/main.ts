@@ -94,11 +94,37 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
 }
 
 if (import.meta.main) {
+  // A reader that goes away early (`enou why x | head`) is not an error: stop writing quietly instead
+  // of crashing with an EPIPE stack trace. Any other write error still surfaces. The listener is
+  // attached on the first write, not at start-up: touching process.stdout initialises the stream,
+  // and a hook that has nothing to say must not pay for that (measured: +22 ms against the tier-2
+  // guard when attached eagerly; contracts/hooks.md §6).
+  let readerGone = false;
+  let listening = false;
+  const isEpipe = (e: unknown) => (e as { code?: string } | null)?.code === "EPIPE";
+  const write = (stream: NodeJS.WriteStream, t: string) => {
+    if (stream === process.stdout) {
+      if (readerGone) return;
+      if (!listening) {
+        listening = true;
+        stream.on("error", (e) => {
+          if (isEpipe(e)) readerGone = true;
+          else throw e;
+        });
+      }
+    }
+    try {
+      stream.write(t.endsWith("\n") ? t : `${t}\n`);
+    } catch (e) {
+      if (isEpipe(e) && stream === process.stdout) readerGone = true;
+      else throw e;
+    }
+  };
   const code = await main(process.argv.slice(2), {
     cwd: process.cwd(),
     env: process.env,
-    out: (t) => process.stdout.write(t.endsWith("\n") ? t : `${t}\n`),
-    err: (t) => process.stderr.write(t.endsWith("\n") ? t : `${t}\n`),
+    out: (t) => write(process.stdout, t),
+    err: (t) => write(process.stderr, t),
   });
   // Never exit explicitly: an explicit exit ends the process before a large write to a pipe has drained, and the
   // reader gets a truncated answer (measured: 131,072 of 2,177,108 bytes; research.md §11.2). With
