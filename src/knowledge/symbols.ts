@@ -145,11 +145,37 @@ export function declaredFiles(trust: TrustView, name: string, path?: string): Ma
   return files;
 }
 
-/** Whether `path` still defines `name` (FR-016 for declared symbols). */
+export type DefinitionCheck = { state: "defined" } | { state: "gone" } | { state: "unchecked"; reason: string };
+
+/**
+ * Whether `path` still defines `name` (FR-016 for declared symbols) — said only when it is certain.
+ * "gone" needs proof: the name no longer occurs in the file at all, as a whole word, because any
+ * definition of it would have to spell it. A name still in the file that no pattern recognises as a
+ * top-level definition (a member, a nested item, a re-export) cannot be judged, and neither can a file
+ * whose language has no patterns: both are "unchecked", never reported as gone.
+ */
+export function checkDefinition(root: string, path: string, name: string, rev?: string): DefinitionCheck {
+  if (!SOURCE_PATHSPECS.some((p) => path.endsWith(p.slice(1))))
+    return { state: "unchecked", reason: `no definition patterns for ${path.includes(".") ? `*${path.slice(path.lastIndexOf("."))}` : "extensionless"} files` };
+  const tail = (args: string[]) => {
+    if (rev) args.push(rev);
+    args.push("--", path);
+    return git(args, root);
+  };
+  const def = tail(["grep", "-q", "-I", "-E", ...definitionPatterns(name).flatMap((p) => ["-e", p])]);
+  if (def.code === 0) return { state: "defined" };
+  if (def.code !== 1) return { state: "unchecked", reason: `git grep failed: ${def.stderr.trim() || `exit ${def.code}`}` };
+  const word = tail(["grep", "-q", "-I", "-w", "-F", "-e", name]);
+  if (word.code === 1) return { state: "gone" };
+  if (word.code !== 0) return { state: "unchecked", reason: `git grep failed: ${word.stderr.trim() || `exit ${word.code}`}` };
+  return {
+    state: "unchecked",
+    reason: `${name} is still in ${path}, but not as a top-level definition the patterns can see (a member, a nested item, a re-export)`,
+  };
+}
+
+/** `checkDefinition` as true (defined), false (certainly gone) or null (cannot be judged). */
 export function stillDefines(root: string, path: string, name: string, rev?: string): boolean | null {
-  const args = ["grep", "-q", "-I", "-E", ...definitionPatterns(name).flatMap((p) => ["-e", p])];
-  if (rev) args.push(rev);
-  args.push("--", path);
-  const r = git(args, root);
-  return r.code === 0 ? true : r.code === 1 ? false : null;
+  const c = checkDefinition(root, path, name, rev);
+  return c.state === "defined" ? true : c.state === "gone" ? false : null;
 }

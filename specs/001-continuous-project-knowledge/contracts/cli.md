@@ -246,12 +246,21 @@ runs. So each mode checks what it can, and says what it could not:
 | a new current decision on a path that already has a current decision it does not supersede | FR-018 |
 | references that were already dangling before the change | FR-016 |
 | every check that could not run, and why (no git, no commits yet, FR-015 outside range mode) | Principle II |
+| a declared symbol that cannot be judged: its file's language has no definition patterns, or the name is still in the file but not as a top-level definition the patterns see (a member, a nested item, a re-export) — *amended 2026-12-19* | FR-016, FR-047, Principle II |
 
 FR-039 is information rather than a finding because removing a module is often deliberate; the
 count is what must be visible, and blocking a deliberate removal would teach people to bypass the
 hook. Pre-existing dangling references are information for the same reason: the change that broke
 them was flagged when it happened, and re-flagging the same reference on every later change is the
 noise that trains reviewers to ignore the check.
+
+**A declared symbol is gone only when that is certain** (amended 2026-12-19). The definition patterns
+see top-level definitions at column 0, so "no pattern matched" alone does not prove the symbol is
+gone: a method or a nested item never matches, and before this amendment such a symbol was reported
+as "no longer defines" — a confidently wrong finding. A symbol is now **gone** only when its name no
+longer occurs in the file at all as a whole word, since any definition would have to spell it. A name
+still in the file that no pattern recognises, and any file whose language has no patterns, are
+reported under "not checked" with the reason, never as findings.
 
 **FR-015 rules** (range mode):
 

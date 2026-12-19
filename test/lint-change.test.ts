@@ -215,6 +215,52 @@ describe("FR-016 — dangling references", () => {
     expect(r.findings).toContainEqual(expect.objectContaining({ check: "dangling", field: "symbols" }));
   });
 
+  describe("a symbol that cannot be checked is reported as unchecked, never as gone (Principle: never confidently wrong)", () => {
+    const notChecked = (r: { not_checked: string[] }) => r.not_checked.filter((n) => n.startsWith("symbol "));
+
+    test("a file whose language has no definition patterns", async () => {
+      const { root } = repo();
+      put(root, "src/beat.py", "def export_beats():\n    pass\n");
+      putRecord(root, "records", front({ id: IDS.a, paths: ["src/beat.py"], symbols: ["src/beat.py#export_beats"] }));
+      commitAll(root, "record");
+      put(root, "src/beat.py", "def export_beats():\n    return 1\n"); // lint checks the symbols of changed files
+      const r = await lint(root);
+      expect(checks(r)).toEqual([]);
+      expect(notChecked(r)).toEqual([`symbol src/beat.py#export_beats (record ${IDS.a}): no definition patterns for *.py files`]);
+    });
+
+    test("a name the patterns cannot see as a top-level definition (a class member)", async () => {
+      const { root } = repo();
+      put(root, "src/c.ts", "export class Box {\n  method() {}\n}\n");
+      putRecord(root, "records", front({ id: IDS.a, paths: ["src/c.ts"], symbols: ["src/c.ts#method"] }));
+      commitAll(root, "record");
+      put(root, "src/c.ts", "export class Box {\n  method() { return 1; }\n}\n");
+      const r = await lint(root);
+      expect(checks(r)).toEqual([]);
+      expect(notChecked(r)).toEqual([
+        `symbol src/c.ts#method (record ${IDS.a}): method is still in src/c.ts, but not as a top-level definition the patterns can see (a member, a nested item, a re-export)`,
+      ]);
+      const text = await enou(root, ["lint"]);
+      expect(text.out).toContain(`not checked: symbol src/c.ts#method (record ${IDS.a})`);
+      expect(text.out).not.toContain("no longer defines");
+    });
+
+    test("gone is said only when the name is nowhere in the file; a defined symbol is neither", async () => {
+      const { root } = repo();
+      put(root, "src/c.ts", "export class Box {\n  method() {}\n}\n");
+      putRecord(root, "records", front({ id: IDS.a, paths: ["src/a.ts"], symbols: ["src/a.ts#alpha"] }));
+      putRecord(root, "records", front({ id: IDS.b, paths: ["src/c.ts"], symbols: ["src/c.ts#method"] }));
+      commitAll(root, "records");
+      put(root, "src/a.ts", "export function alpha() { return 1; }\n");
+      put(root, "src/c.ts", "export class Box {\n  method() { return 1; }\n}\n");
+      expect(notChecked(await lint(root))).toHaveLength(1); // alpha is defined: checked, not listed
+      put(root, "src/c.ts", "export class Box {}\n");
+      const r = await lint(root);
+      expect(r.findings).toContainEqual(expect.objectContaining({ check: "dangling", field: "symbols", message: expect.stringContaining("no longer defines method") }));
+      expect(notChecked(r)).toEqual([]);
+    });
+  });
+
   test("a superseded record's dangling path is not reported", async () => {
     const { root } = repo();
     putRecord(root, "records", front({ id: IDS.a, paths: ["src/a.ts"] }));

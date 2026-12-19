@@ -31,7 +31,7 @@ import { parseModules, PUBLISHED_DEFAULTS, resolveModule, type ModulesConfig } f
 import { git } from "./platform";
 import { canonicalIssue, parseRecordText, parseSymbol, prepareRecord, validateRecord, type FrontMatter } from "./record";
 import { loadStore, STORE_DIR, type StoreSnapshot } from "./store";
-import { stillDefines } from "./symbols";
+import { checkDefinition } from "./symbols";
 import { buildTrust, statusOf, type TrustView } from "./trust";
 import { relates } from "./why";
 
@@ -502,6 +502,8 @@ export interface DanglingOptions {
   /** Check stored commits of these records exist. */
   commitIds?: ReadonlySet<string>;
   modules?: ModulesConfig;
+  /** Declared symbols that could not be judged either way are added here — never reported as dangling. */
+  unchecked?: Dangling[];
 }
 
 function renamedAway(target: string, renames: readonly FileChange[] = []): boolean {
@@ -536,8 +538,10 @@ export function danglingReferences(root: string, trust: TrustView, head: TreeVie
         continue;
       }
       const check = opts.symbolFiles === "all" || opts.symbolFiles?.has(sym.path);
-      if (check && stillDefines(root, sym.path, sym.name, head.rev) === false)
-        out.push({ id, ref: s, kind: "symbol", reason: `${sym.path} no longer defines ${sym.name}` });
+      if (!check) continue;
+      const c = checkDefinition(root, sym.path, sym.name, head.rev);
+      if (c.state === "gone") out.push({ id, ref: s, kind: "symbol", reason: `${sym.path} no longer defines ${sym.name}` });
+      else if (c.state === "unchecked") opts.unchecked?.push({ id, ref: s, kind: "symbol", reason: c.reason });
     }
     if (opts.commitIds?.has(id))
       for (const c of k.front.commits ?? [])
@@ -619,12 +623,15 @@ export function lintChange(root: string, change: Change): LintResult {
 
   // FR-016: references the change left dangling are findings; older ones are information.
   const changedPaths = new Set(change.files.flatMap((f) => [f.path, ...(f.from ? [f.from] : [])]));
+  const uncheckedSymbols: Dangling[] = [];
   const dangling = danglingReferences(root, trust, change.head, {
     renames: change.files,
     symbolFiles: change.mode === "worktree" && !change.baseRev ? "all" : changedPaths,
     commitIds: added,
     modules,
+    unchecked: uncheckedSymbols,
   });
+  for (const u of uncheckedSymbols) info.notChecked.push(`symbol ${u.ref} (record ${u.id}): ${u.reason}`);
   for (const d of dangling) {
     const target =
       d.kind === "symbol" ? (parseSymbol(d.ref) as { path: string }).path : /[*?[\]{}]/.test(d.ref) ? staticPrefix(d.ref) : d.ref.replace(/\/$/, "");
