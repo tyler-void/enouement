@@ -18,7 +18,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { git, gitAsync } from "./platform";
 import { parseSymbol } from "./record";
-import type { TrustView } from "./trust";
+import { statusOf, type TrustView } from "./trust";
 
 export interface Definition {
   path: string;
@@ -214,10 +214,15 @@ export async function findDefinitions(
   return { ok: true, definitions };
 }
 
-/** Files that records declare `name` in, with the declaring record ids. */
+/**
+ * Files that current records declare `name` in, with the declaring record ids. A superseded record's
+ * declaration no longer resolves anything — a record is often superseded precisely to drop a symbol —
+ * though history listings still show the record itself, marked.
+ */
 export function declaredFiles(trust: TrustView, name: string, path?: string): Map<string, string[]> {
   const files = new Map<string, string[]>();
-  for (const [id, r] of trust.records)
+  for (const [id, r] of trust.records) {
+    if (statusOf(trust, id).status !== "current") continue;
     for (const s of r.front.symbols ?? []) {
       const parsed = parseSymbol(s);
       if (typeof parsed === "string" || parsed.name !== name || (path && parsed.path !== path)) continue;
@@ -225,6 +230,7 @@ export function declaredFiles(trust: TrustView, name: string, path?: string): Ma
       ids.push(id);
       files.set(parsed.path, ids);
     }
+  }
   return files;
 }
 

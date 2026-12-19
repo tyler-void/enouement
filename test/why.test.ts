@@ -172,6 +172,25 @@ describe("a symbol question (FR-047, T033a, T039a; plan #19)", () => {
     }
   });
 
+  test("a superseded record's declaration resolves nothing; the history still shows it, marked", async () => {
+    // The reported case: a record superseded only to drop its symbol still answered `why <name>`.
+    const root = repo();
+    putRecord(root, "records", front({ id: IDS.b, paths: ["src/util/context.ts"], symbols: ["src/util/context.ts#buildContext"] }));
+    putRecord(root, "records", front({ id: IDS.c, paths: ["src/util/context.ts"], supersedes: IDS.b }));
+    putRecord(root, "records", front({ id: IDS.d, paths: ["src/x.ts"], symbols: ["src/x.ts#shared"] }));
+    putRecord(root, "records", front({ id: "01JBQ7K3M2N8P4R6T9V0W1X2Y7", paths: ["src/x.ts"], supersedes: IDS.d }));
+    const a = await why(root, "buildContext");
+    expect(a.note).toBe("defined at src/util/context.ts:1");
+    expect(a.records.map((r: { id: string; status: string }) => [r.id, r.status])).toEqual([
+      [IDS.a, "current"],
+      [IDS.b, "superseded"],
+      [IDS.c, "current"],
+    ]);
+    // A superseded declaration does not add a candidate either: `shared` stays the search's answer.
+    const amb = await why(root, "shared");
+    expect(amb.candidates.map((c: { path: string }) => c.path)).toEqual(["src/a.ts", "src/b.ts"]);
+  });
+
   test("a declared symbol answers without searching; declarations in two files are ambiguous too", async () => {
     const root = repo();
     putRecord(root, "records", front({ id: IDS.b, paths: ["src/x.ts"], symbols: ["src/x.ts#Declared"] }));

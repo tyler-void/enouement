@@ -149,7 +149,10 @@ a definition search that finds nothing.
 
 **Symbols** (FR-047). Resolution, in order, and the **one-file rule** applies at each step:
 
-1. Records whose `symbols` declare it — exact match on name, and on path when one is given. If the
+1. **Current** records whose `symbols` declare it — exact match on name, and on path when one is
+   given. A superseded record's declaration resolves nothing (*amended 2026-12-19*: a record is often
+   superseded precisely to drop a symbol, and its old declaration kept answering); the record itself
+   still appears, marked superseded, wherever history is listed. If the
    declaring records anchor the name to **one** file, answer with them. If they anchor it to more
    than one file, list those files and return **no records** — a declaration does not make an
    ambiguous name unambiguous.
