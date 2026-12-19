@@ -41,6 +41,18 @@ export function time<T>(fn: () => T, runs: number, warmup = 1): { ms: number[]; 
   return { ms, last };
 }
 
+export async function timeAsync<T>(fn: () => Promise<T>, runs: number, warmup = 1): Promise<{ ms: number[]; last: T }> {
+  let last!: T;
+  for (let i = 0; i < warmup; i++) last = await fn();
+  const ms: number[] = [];
+  for (let i = 0; i < runs; i++) {
+    const t0 = performance.now();
+    last = await fn();
+    ms.push(performance.now() - t0);
+  }
+  return { ms, last };
+}
+
 export const fmt = (x: number) => (Number.isFinite(x) ? x.toFixed(1) : String(x));
 
 export function fmtSummary(s: Summary): string {

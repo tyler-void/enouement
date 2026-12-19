@@ -512,6 +512,30 @@ Same fixture, same machine, one run per symbol, comparing the old search with bo
 inside the 200 ms budget for most names, outside it for very common ones (`$`, `Disposable`), and used
 only where git was built without PCRE.
 
+**Languages, Rust — measured 2026-12-19.** The search became a table of languages (pathspecs, ERE
+patterns, one PCRE pattern each) with Rust's top-level items as the second row. Method: `bun
+bench/src/knowledge/definition-search-languages.ts 20` — the product's `findDefinitions` on the same
+vscode fixture (15,573 TS/JS files; 121 Rust files, so 15,694 searched with both), the 12 symbols
+above plus 3 Rust items from vscode's CLI, TS/JS only versus all languages, interleaved run by run,
+20 timed runs each after a warm-up. Load average 8.4–11.6 during the run (other work on the machine),
+which is why both variants sit above the 62 ms measured earlier.
+
+| Variant (300 runs each) | p50 | p95 |
+|---|---|---|
+| PCRE, TS/JS only | 93.2 ms | 106.9 ms |
+| **PCRE, all languages — one `git grep -P` per language, in parallel** | **95.6 ms** | **111.3 ms** |
+| JavaScript fallback, TS/JS only | 121.9 ms | 366.6 ms |
+| JavaScript fallback, all languages | 123.3 ms | 360.1 ms |
+
+The first design joined every language's pattern into one `git grep -P` and kept the single
+process. It cost the TS/JS search **+13.7 ms p50** (93.3 → 107.0 ms, same harness, load 6.9). A
+scratch isolation run, not committed and supporting nothing further, put that cost in evaluating
+the longer pattern on every line (TS files only, joined pattern: +14 ms), not in the 121 extra
+files (+1 ms). One process per language, in parallel, costs **+2.4 ms p50** instead, and needs no
+filtering afterwards, because each language's pattern only ever sees its own files. Answers: no
+TS/JS answer changed. `main` gained 8 Rust candidates and was already ambiguous; the three Rust
+items, absent before, now resolve to one file each.
+
 #### 11.2 `why` latency on synthetic stores — T071 — **measured**
 
 **Method**: `bun bench/src/knowledge/why-latency.ts 20` builds a deterministic store (seeded PRNG)

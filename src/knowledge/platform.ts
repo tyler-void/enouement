@@ -36,6 +36,22 @@ export function git(args: string[], cwd: string): GitResult {
   }
 }
 
+/** `git` without blocking, so independent calls can run in parallel (the definition search, one per language). */
+export async function gitAsync(args: string[], cwd: string): Promise<GitResult> {
+  try {
+    const p = Bun.spawn(["git", ...args], {
+      cwd,
+      env: { ...process.env, LC_ALL: "C", GIT_TERMINAL_PROMPT: "0" },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+    return { code, stdout, stderr };
+  } catch (e) {
+    return { code: 127, stdout: "", stderr: String(e) };
+  }
+}
+
 /** All of stdin as text. Bun's own reader: loading node:fs just for this costs ~2 ms on a hook miss. */
 export function readStdinText(): Promise<string> {
   return Bun.stdin.text();

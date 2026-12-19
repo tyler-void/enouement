@@ -93,6 +93,11 @@ MD
   you; if it is refused as too long, write a shorter one.
 - `--paths` are relative to where you run the command; directories end with `/`; globs are fine.
 - `--symbol path#name` when one definition is the point — it lets `enou why name` find the record.
+  Symbols resolve for top-level definitions in TypeScript/JavaScript and Rust (column 0: functions,
+  classes, types, consts, Rust's `fn`/`struct`/`enum`/`trait`/`mod`/`static`/`macro_rules!`…). A method
+  in a class or `impl` block, a nested item, or a file in another language is accepted, but lint can
+  only report it as "not checked" and `enou why <name>` will not find it — anchor such knowledge with
+  `--paths` (and the enclosing top-level item as the symbol, if there is one).
 - `--rejected` is required for a decision. If no alternative was really considered, it is probably not
   a decision; use another kind.
 - Use a quoted heredoc (`<<'MD'`) for the body so the shell does not expand anything inside it.

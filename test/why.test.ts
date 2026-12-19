@@ -172,6 +172,25 @@ describe("a symbol question (FR-047, T033a, T039a; plan #19)", () => {
     }
   });
 
+  test("a superseded record's declaration resolves nothing; the history still shows it, marked", async () => {
+    // The reported case: a record superseded only to drop its symbol still answered `why <name>`.
+    const root = repo();
+    putRecord(root, "records", front({ id: IDS.b, paths: ["src/util/context.ts"], symbols: ["src/util/context.ts#buildContext"] }));
+    putRecord(root, "records", front({ id: IDS.c, paths: ["src/util/context.ts"], supersedes: IDS.b }));
+    putRecord(root, "records", front({ id: IDS.d, paths: ["src/x.ts"], symbols: ["src/x.ts#shared"] }));
+    putRecord(root, "records", front({ id: "01JBQ7K3M2N8P4R6T9V0W1X2Y7", paths: ["src/x.ts"], supersedes: IDS.d }));
+    const a = await why(root, "buildContext");
+    expect(a.note).toBe("defined at src/util/context.ts:1");
+    expect(a.records.map((r: { id: string; status: string }) => [r.id, r.status])).toEqual([
+      [IDS.a, "current"],
+      [IDS.b, "superseded"],
+      [IDS.c, "current"],
+    ]);
+    // A superseded declaration does not add a candidate either: `shared` stays the search's answer.
+    const amb = await why(root, "shared");
+    expect(amb.candidates.map((c: { path: string }) => c.path)).toEqual(["src/a.ts", "src/b.ts"]);
+  });
+
   test("a declared symbol answers without searching; declarations in two files are ambiguous too", async () => {
     const root = repo();
     putRecord(root, "records", front({ id: IDS.b, paths: ["src/x.ts"], symbols: ["src/x.ts#Declared"] }));
@@ -256,13 +275,13 @@ describe("definition search strategies agree (research.md §11.1)", () => {
     put(root, "src/b.ts", "export async function one() {}\ntype Four = string;\nlet $ = 1;\n");
     commitAll(root, "defs");
     for (const name of ["one", "Two", "three", "Four", "Five", "six", "seven", "$", "absent"]) {
-      const p = findDefinitions(root, name, undefined, { strategy: "pcre" });
-      const j = findDefinitions(root, name, undefined, { strategy: "js" });
+      const p = await findDefinitions(root, name, undefined, { strategy: "pcre" });
+      const j = await findDefinitions(root, name, undefined, { strategy: "js" });
       expect(p).toEqual(j);
     }
-    const one = findDefinitions(root, "one", undefined, { strategy: "pcre" });
+    const one = await findDefinitions(root, "one", undefined, { strategy: "pcre" });
     expect(one.ok && one.definitions).toEqual([{ path: "src/a.ts", line: 1 }, { path: "src/b.ts", line: 1 }]);
-    const seven = findDefinitions(root, "seven", undefined, { strategy: "pcre" });
+    const seven = await findDefinitions(root, "seven", undefined, { strategy: "pcre" });
     expect(seven.ok && seven.definitions).toEqual([]);
   });
 });

@@ -9,7 +9,7 @@ import { EXIT, json, modulesOrRefuse, repoPath, type Ctx } from "./util";
 
 const IDENT = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
 
-export function answerWhy(ctx: Ctx, target: string, includeDrafts: boolean): WhyAnswer | { error: string } {
+export async function answerWhy(ctx: Ctx, target: string, includeDrafts: boolean): Promise<WhyAnswer | { error: string }> {
   const modules = modulesOrRefuse(ctx, "why");
   if (typeof modules === "number") return { error: "" }; // already reported
   const snapshot = loadStore(ctx.root);
@@ -118,8 +118,8 @@ export function whyJson(a: WhyAnswer): unknown {
   };
 }
 
-export function runWhy(args: Args, ctx: Ctx): number {
-  const a = answerWhy(ctx, String(args.target), Boolean(args.include_drafts));
+export async function runWhy(args: Args, ctx: Ctx): Promise<number> {
+  const a = await answerWhy(ctx, String(args.target), Boolean(args.include_drafts));
   if ("error" in a) {
     if (a.error) ctx.io.err(`enou why: ${a.error}`);
     return EXIT.refused;

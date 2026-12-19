@@ -267,13 +267,13 @@ function isFileLike(root: string, path: string): boolean {
 }
 
 /** The answer for a symbol: resolve it to exactly one file, or list the candidates and answer none. */
-export function whySymbol(
+export async function whySymbol(
   root: string,
   snapshot: StoreSnapshot,
   modules: ModulesConfig,
   name: string,
   opts: WhyOptions & { path?: string } = {},
-): WhyAnswer {
+): Promise<WhyAnswer> {
   const trust = buildTrust(snapshot);
   const base = {
     query: opts.path ? `${opts.path}#${name}` : name,
@@ -303,7 +303,7 @@ export function whySymbol(
       note: `${name} is declared in ${declared.size} files; ask with <path>#${name} to choose one`,
     };
 
-  const search = opts.noGit ? ({ ok: true, definitions: [] } as const) : findDefinitions(root, name);
+  const search = opts.noGit ? ({ ok: true, definitions: [] } as const) : await findDefinitions(root, name);
   if (!search.ok) return { ...base, names: [], note: `could not search for a definition: ${search.reason}` };
   const files = [...new Map(search.definitions.map((d: Definition) => [d.path, d])).values()];
   if (files.length === 1) {
