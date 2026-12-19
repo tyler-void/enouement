@@ -9,8 +9,13 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { definitionPatterns, findDefinitions, SOURCE_PATHSPECS, type Definition } from "../../../src/knowledge/symbols";
-import { fmtSummary, machine, summarise, time } from "./stats";
+import { definitionPatterns, findDefinitions as findAll, TYPESCRIPT, type Definition } from "../../../src/knowledge/symbols";
+
+// TS/JS only, as when §11.1 was measured: the language table (definition-search-languages.ts) is
+// measured separately.
+const SOURCE_PATHSPECS = TYPESCRIPT.pathspecs;
+const findDefinitions = (root: string, name: string) => findAll(root, name, undefined, { languages: [TYPESCRIPT] });
+import { fmtSummary, machine, summarise, time, timeAsync } from "./stats";
 
 const REPO = join(import.meta.dir, "..", "..", "fixtures", "oss", "vscode");
 const PINNED = "7ab810334711f46a2131843088dfb68d7c51d323"; // the commit these categories were chosen at
@@ -117,7 +122,7 @@ let pcreAvailable = true;
 for (const [category, names] of Object.entries(SYMBOLS)) {
   console.log(`## ${category}`);
   for (const name of names) {
-    const t = time(() => findDefinitions(REPO, name), RUNS);
+    const t = await timeAsync(() => findDefinitions(REPO, name), RUNS);
     if (!t.last.ok) throw new Error(`${name}: ${t.last.reason}`);
     const files = new Set(t.last.definitions.map((d) => d.path)).size;
     all.push(...t.ms);

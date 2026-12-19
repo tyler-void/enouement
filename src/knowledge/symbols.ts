@@ -6,11 +6,17 @@
 // A definition the patterns cannot see (a member nested in another definition) is a missing answer,
 // never a wrong one — which is why every pattern is anchored at column 0.
 //
-// v1 covers TypeScript and JavaScript.
+// Languages are rows of LANGUAGES: the files a language owns (pathspecs), its POSIX-ERE patterns
+// (no `\b`, no `\s`, so BSD and GNU git agree — used to check one file, `checkDefinition`) and ONE
+// Perl-compatible pattern accepting exactly the same lines (also a valid JavaScript RegExp — used by
+// the search, because one pattern over every file is what makes it fast, research.md §11.1). The
+// search runs one `git grep` per language, in parallel, each over its own files only — so a file is
+// judged only by its own language's rules. A file no language owns is never judged.
+// Covered: TypeScript/JavaScript, and Rust's top-level items (see RUST).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { git } from "./platform";
+import { git, gitAsync } from "./platform";
 import { parseSymbol } from "./record";
 import type { TrustView } from "./trust";
 
@@ -19,42 +25,108 @@ export interface Definition {
   line: number;
 }
 
-export const SOURCE_PATHSPECS = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs"];
+export interface Language {
+  id: string;
+  /** git pathspecs of the files this language owns — `*.<ext>` only, so ownership is a suffix test. */
+  pathspecs: string[];
+  /** POSIX ERE patterns for a top-level definition of `name`. */
+  ere(name: string): string[];
+  /** The same rules as one PCRE pattern, also valid as a JavaScript RegExp. */
+  pcre(name: string): string;
+}
 
-/** POSIX ERE patterns (no `\b`, no `\s`, so BSD and GNU git agree) for a top-level definition. */
-export function definitionPatterns(name: string): string[] {
-  const n = name.replace(/\$/g, "\\$");
-  const S = "[[:space:]]";
-  const END = "([^[:alnum:]_$]|$)";
-  const EXPORT = `(export${S}+)?(default${S}+)?(declare${S}+)?`;
-  return [
-    `^${EXPORT}(async${S}+)?function${S}*\\*?${S}*${n}${END}`,
-    `^${EXPORT}(abstract${S}+)?class${S}+${n}${END}`,
-    `^${EXPORT}(const|let|var)${S}+${n}${END}`,
-    `^${EXPORT}(interface|type|namespace|module)${S}+${n}${END}`,
-    `^${EXPORT}(const${S}+)?enum${S}+${n}${END}`,
-  ];
+const escapeName = (name: string) => name.replace(/\$/g, "\\$");
+const ERE_S = "[[:space:]]";
+const PCRE_S = "[ \\t\\r\\f\\v]";
+
+export const TYPESCRIPT: Language = {
+  id: "typescript",
+  pathspecs: ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs"],
+  ere(name) {
+    const n = escapeName(name);
+    const S = ERE_S;
+    const END = "([^[:alnum:]_$]|$)";
+    const EXPORT = `(export${S}+)?(default${S}+)?(declare${S}+)?`;
+    return [
+      `^${EXPORT}(async${S}+)?function${S}*\\*?${S}*${n}${END}`,
+      `^${EXPORT}(abstract${S}+)?class${S}+${n}${END}`,
+      `^${EXPORT}(const|let|var)${S}+${n}${END}`,
+      `^${EXPORT}(interface|type|namespace|module)${S}+${n}${END}`,
+      `^${EXPORT}(const${S}+)?enum${S}+${n}${END}`,
+    ];
+  },
+  pcre(name) {
+    const n = escapeName(name);
+    const S = PCRE_S;
+    const lead = `(?:export${S}+)?(?:default${S}+)?(?:declare${S}+)?`;
+    const kinds = [
+      `(?:async${S}+)?function${S}*\\*?${S}*`,
+      `(?:abstract${S}+)?class${S}+`,
+      `(?:const|let|var)${S}+`,
+      `(?:interface|type|namespace|module)${S}+`,
+      `(?:const${S}+)?enum${S}+`,
+    ];
+    return `^${lead}(?:${kinds.join("|")})${n}(?![A-Za-z0-9_$])`;
+  },
+};
+
+/**
+ * Rust: top-level items at column 0 only. An optional visibility (`pub`, `pub(crate)`, `pub(super)`,
+ * `pub(self)`, `pub(in some::path)`), then `fn` with its qualifiers in Rust's order (`const`, `async`,
+ * `unsafe`, `extern "ABI"`), or `struct`, `enum`, `union`, `type`, `mod`, `trait` (also `unsafe
+ * trait`), `const`, `static` (also `static mut`); or `macro_rules! name`. The name ends at any
+ * non-identifier character. Not seen, so a missing answer and never a wrong one: methods in `impl`
+ * blocks and anything else indented, items a macro generates, `use` re-exports, and an item whose
+ * attribute shares its line (`#[inline] fn f`).
+ */
+export const RUST: Language = {
+  id: "rust",
+  pathspecs: ["*.rs"],
+  ere(name) {
+    const n = escapeName(name);
+    const S = ERE_S;
+    const END = "([^[:alnum:]_]|$)";
+    const VIS = `(pub(${S}*\\(${S}*(crate|super|self|in${S}+[[:alnum:]_:]+)${S}*\\))?${S}+)?`;
+    const FN = `(const${S}+)?(async${S}+)?(unsafe${S}+)?(extern(${S}*"[^"]*")?${S}+)?fn${S}+`;
+    return [
+      `^${VIS}${FN}${n}${END}`,
+      `^${VIS}(struct|enum|union|type|mod)${S}+${n}${END}`,
+      `^${VIS}(unsafe${S}+)?trait${S}+${n}${END}`,
+      `^${VIS}(const|static(${S}+mut)?)${S}+${n}${END}`,
+      `^macro_rules!${S}*${n}${END}`,
+    ];
+  },
+  pcre(name) {
+    const n = escapeName(name);
+    const S = PCRE_S;
+    const VIS = `(?:pub(?:${S}*\\(${S}*(?:crate|super|self|in${S}+[A-Za-z0-9_:]+)${S}*\\))?${S}+)?`;
+    const FN = `(?:const${S}+)?(?:async${S}+)?(?:unsafe${S}+)?(?:extern(?:${S}*"[^"]*")?${S}+)?fn${S}+`;
+    const kinds = [FN, `(?:struct|enum|union|type|mod)${S}+`, `(?:unsafe${S}+)?trait${S}+`, `(?:const|static(?:${S}+mut)?)${S}+`];
+    return `^(?:${VIS}(?:${kinds.join("|")})|macro_rules!${S}*)${n}(?![A-Za-z0-9_])`;
+  },
+};
+
+export const LANGUAGES: readonly Language[] = [TYPESCRIPT, RUST];
+
+/** Every file the search looks at: the union of the languages' pathspecs. */
+export const SOURCE_PATHSPECS = LANGUAGES.flatMap((l) => l.pathspecs);
+
+/** The language that owns `path`, or null when none does. */
+export function languageOf(path: string, languages: readonly Language[] = LANGUAGES): Language | null {
+  for (const l of languages) if (l.pathspecs.some((p) => path.endsWith(p.slice(1)))) return l;
+  return null;
+}
+
+/** POSIX ERE patterns for a top-level definition in `lang` (TypeScript/JavaScript by default). */
+export function definitionPatterns(name: string, lang: Language = TYPESCRIPT): string[] {
+  return lang.ere(name);
 }
 
 export type SearchResult = { ok: true; definitions: Definition[] } | { ok: false; reason: string };
 
-/**
- * The same definition rules as `definitionPatterns`, as ONE Perl-compatible pattern — also valid as a
- * JavaScript RegExp. One pattern over every file is what makes the search fast: five ERE patterns
- * cost ~870 ms p50 on a 15,573-file repository, this one 62 ms (measured, research.md §11.1).
- */
-export function definitionRegex(name: string): string {
-  const n = name.replace(/\$/g, "\\$");
-  const S = "[ \\t\\r\\f\\v]";
-  const lead = `(?:export${S}+)?(?:default${S}+)?(?:declare${S}+)?`;
-  const kinds = [
-    `(?:async${S}+)?function${S}*\\*?${S}*`,
-    `(?:abstract${S}+)?class${S}+`,
-    `(?:const|let|var)${S}+`,
-    `(?:interface|type|namespace|module)${S}+`,
-    `(?:const${S}+)?enum${S}+`,
-  ];
-  return `^${lead}(?:${kinds.join("|")})${n}(?![A-Za-z0-9_$])`;
+/** The PCRE form of `definitionPatterns` for `lang` — also a valid JavaScript RegExp. */
+export function definitionRegex(name: string, lang: Language = TYPESCRIPT): string {
+  return lang.pcre(name);
 }
 
 let pcre: boolean | undefined;
@@ -82,34 +154,45 @@ function parseZ(stdout: string, rev?: string): Definition[] {
 }
 
 /**
- * Literal definition search over tracked files — the working tree's, or those at `rev`. With PCRE:
- * one `git grep -P`. Without: a fixed-string `git grep -l` for candidate files, then the same regex
- * in JavaScript over just those files (88 ms p50 on the same repository). Both return exactly what
- * the five ERE patterns returned (identical on all 12 measured symbols, research.md §11.1).
+ * Literal definition search over tracked files — the working tree's, or those at `rev`. With PCRE: one
+ * `git grep -P` per language, in parallel, each with its own pattern over its own files — so adding a
+ * language costs another language's search little: Rust added +2.4 ms p50 to the TS/JS search on vscode,
+where joining the patterns into one had added +13.7 ms (measured, research.md §11.1, 2026-12-19).
+ * Without PCRE: a fixed-string `git grep -l` for candidate files, then each file's own language regex
+ * in JavaScript. Both return the lines the languages' ERE patterns accept (tested).
  */
-export function findDefinitions(root: string, name: string, rev?: string, opts: { strategy?: "pcre" | "js" } = {}): SearchResult {
+export async function findDefinitions(
+  root: string,
+  name: string,
+  rev?: string,
+  opts: { strategy?: "pcre" | "js"; languages?: readonly Language[] } = {},
+): Promise<SearchResult> {
+  const languages = opts.languages ?? LANGUAGES;
   const strategy = opts.strategy ?? (gitHasPcre(root) ? "pcre" : "js");
-  let definitions: Definition[];
+  const definitions: Definition[] = [];
+  const grep = (pattern: string[], pathspecs: readonly string[]) => {
+    const args = ["grep", ...pattern];
+    if (rev) args.push(rev);
+    args.push("--", ...pathspecs);
+    return gitAsync(args, root);
+  };
+  const failed = (r: { code: number; stderr: string }) => r.code !== 0 && r.code !== 1; // 1 is "no match"
   if (strategy === "pcre") {
-    const args = ["grep", "-n", "-z", "-I", "-P", "--no-color", "-e", definitionRegex(name)];
-    if (rev) args.push(rev);
-    args.push("--", ...SOURCE_PATHSPECS);
-    const r = git(args, root);
-    if (r.code === 1) return { ok: true, definitions: [] }; // git grep: no match
-    if (r.code !== 0) return { ok: false, reason: r.stderr.trim() || `git grep exited ${r.code}` };
-    definitions = parseZ(r.stdout, rev);
+    const results = await Promise.all(languages.map((l) => grep(["-n", "-z", "-I", "-P", "--no-color", "-e", l.pcre(name)], l.pathspecs)));
+    const bad = results.find(failed);
+    if (bad) return { ok: false, reason: bad.stderr.trim() || `git grep exited ${bad.code}` };
+    for (const r of results) definitions.push(...parseZ(r.stdout, rev));
   } else {
-    const args = ["grep", "-l", "-z", "-I", "-F", "--no-color", "-e", name];
-    if (rev) args.push(rev);
-    args.push("--", ...SOURCE_PATHSPECS);
-    const r = git(args, root);
+    const r = await grep(["-l", "-z", "-I", "-F", "--no-color", "-e", name], languages.flatMap((l) => l.pathspecs));
     if (r.code === 1) return { ok: true, definitions: [] };
-    if (r.code !== 0) return { ok: false, reason: r.stderr.trim() || `git grep exited ${r.code}` };
-    const re = new RegExp(definitionRegex(name));
-    definitions = [];
+    if (failed(r)) return { ok: false, reason: r.stderr.trim() || `git grep exited ${r.code}` };
+    const regexes = new Map(languages.map((l) => [l, new RegExp(l.pcre(name))]));
     for (const raw of r.stdout.split("\0")) {
       if (!raw) continue;
       const path = rev && raw.startsWith(`${rev}:`) ? raw.slice(rev.length + 1) : raw;
+      const lang = languageOf(path, languages);
+      if (!lang) continue;
+      const re = regexes.get(lang)!;
       let text: string;
       if (rev) {
         const show = git(["show", `${rev}:${path}`], root);
@@ -155,14 +238,15 @@ export type DefinitionCheck = { state: "defined" } | { state: "gone" } | { state
  * whose language has no patterns: both are "unchecked", never reported as gone.
  */
 export function checkDefinition(root: string, path: string, name: string, rev?: string): DefinitionCheck {
-  if (!SOURCE_PATHSPECS.some((p) => path.endsWith(p.slice(1))))
+  const lang = languageOf(path);
+  if (!lang)
     return { state: "unchecked", reason: `no definition patterns for ${path.includes(".") ? `*${path.slice(path.lastIndexOf("."))}` : "extensionless"} files` };
   const tail = (args: string[]) => {
     if (rev) args.push(rev);
     args.push("--", path);
     return git(args, root);
   };
-  const def = tail(["grep", "-q", "-I", "-E", ...definitionPatterns(name).flatMap((p) => ["-e", p])]);
+  const def = tail(["grep", "-q", "-I", "-E", ...lang.ere(name).flatMap((p) => ["-e", p])]);
   if (def.code === 0) return { state: "defined" };
   if (def.code !== 1) return { state: "unchecked", reason: `git grep failed: ${def.stderr.trim() || `exit ${def.code}`}` };
   const word = tail(["grep", "-q", "-I", "-w", "-F", "-e", name]);
