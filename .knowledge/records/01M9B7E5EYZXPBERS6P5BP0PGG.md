@@ -6,7 +6,6 @@ provenance:
   origin: "contemporaneous"
   date: "2026-12-08"
 paths:
-  - "src/util/"
   - "src/server.ts"
 rejected:
   - "keeping both: two sources of module knowledge that can disagree"
